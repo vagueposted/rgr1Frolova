@@ -34,7 +34,7 @@ def show_vector(v, name="x"):
 
 
 # ---------------------------------------------------------------
-# Собственная реализация (без библиотек)
+# Сюзерввод (без библиотек)
 # ---------------------------------------------------------------
 
 def forward_elimination(M):
@@ -109,7 +109,7 @@ def solve_gauss_own(A, b):
     n = len(A[0])
     Ab = [A[i][:] + [b[i]] for i in range(len(A))]
 
-    print("\n--- Метод Гаусса (собственная реализация) ---")
+    print("\n--- Метод Гаусса (юзерввод) ---")
     E_A, piv_A, swaps_A = forward_elimination(A)
     E_Ab, piv_Ab, swaps_Ab = forward_elimination(Ab)
     rank_A = len(piv_A)
@@ -265,11 +265,55 @@ def run_system(A, b, lib_mode):
 def parse_number(token):
     return Fraction(token.replace(",", "."))
 
-print("\nУвидеть пример: --demo. Перейти в режим работы c библиотеками: --lib")
+BANNER = ("\nФлаги указываются при ЗАПУСКЕ программы, а не вводятся в неё:\n"
+          "  python rgr1_Frolova.py --demo   - увидеть примеры\n"
+          "  python rgr1_Frolova.py --lib    - режим с библиотекой numpy\n"
+          "  python rgr1_Frolova.py --add-x  - добавить неизвестную к системе из файла\n"
+          "При отсутствии свободных членов у матрицы введите 0 на их места")
+
+
+def ask_int(prompt):
+    """Читает целое положительное число; на мусор (в т.ч. '--lib') отвечает подсказкой."""
+    while True:
+        s = input(prompt).strip()
+        if s.startswith("--"):
+            print("Это флаг запуска, а не число. Выйдите (Ctrl+C) и запустите: python rgr1_Frolova.py", s)
+            continue
+        try:
+            v = int(s)
+            if v < 1:
+                raise ValueError
+            return v
+        except ValueError:
+            print("Нужно целое положительное число.")
+
+
+def add_unknown(A):
+    """Добавляет к системе ещё одну неизвестную (новый столбец коэффициентов)."""
+    m, n = len(A), len(A[0])
+    while True:
+        tokens = input(f"Новая неизвестная x{n + 1}: введите {m} коэфф. (по одному на уравнение) через пробел: ").split()
+        try:
+            if len(tokens) != m:
+                raise ValueError(f"нужно {m} чисел, получено {len(tokens)}")
+            col = [parse_number(t) for t in tokens]
+            break
+        except ValueError as e:
+            print("Ошибка:", e)
+    return [A[i] + [col[i]] for i in range(m)]
+
+
+def offer_add_unknown(A):
+    while True:
+        ans = input("Добавить ещё одну неизвестную x? (д/н): ").strip().lower()
+        if ans not in ("д", "да", "y", "yes"):
+            return A
+        A = add_unknown(A)
+
 
 def read_interactive():
-    m = int(input("Количество уравнений: "))
-    n = int(input("Количество неизвестных: "))
+    m = ask_int("введите кол-во строк: ")
+    n = ask_int("введите кол-во неизвестных (кол-во членов строки - для матриц без своб. чл.): ")
     A, b = [], []
     for i in range(m):
         tokens = input(f"Уравнение {i + 1} ({n} коэффициентов и свободный член через пробел): ").split()
@@ -315,12 +359,14 @@ DEMOS = [
 
 def main():
     p = argparse.ArgumentParser(description="СЛАУ: метод Гаусса и метод обратной матрицы")
-    p.add_argument("--lib", action="store_true", help="библиотечный режим (numpy) для проверки")
+    p.add_argument("--lib", action="store_true", help="библиотечный (numpy) для проверки")
     p.add_argument("--demo", action="store_true", help="запустить три примера")
     p.add_argument("--file", metavar="ФАЙЛ", help="читать систему из файла")
+    p.add_argument("--add-x", action="store_true", help="предложить добавить неизвестную (для --file)")
     args = p.parse_args()
 
-    print("Режим:", "библиотечный (numpy)" if args.lib else "собственная реализация")
+    print(BANNER)
+    print("Режим:", "библиотечный (numpy)" if args.lib else "ввод юзера")
 
     try:
         if args.demo:
@@ -339,6 +385,9 @@ def main():
         except (ValueError, OSError) as e:
             print("Ошибка ввода:", e)
             return
+
+        if args.add_x or not args.file:
+            A = offer_add_unknown(A)
 
         run_system(A, b, args.lib)
 
